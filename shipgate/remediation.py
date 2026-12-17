@@ -104,11 +104,17 @@ def render_patch_snippet(report: AuditReport, finding: Finding, fmt: str = "auto
         )
     if key == "seo_meta":
         return (
-            "<!-- Add inside <head> of your landing page -->\n"
-            f'<meta name="description" content="Launch-ready web app at {live_url}" />\n'
-            '<meta property="og:title" content="Your App Name" />\n'
-            f'<meta property="og:url" content="{live_url}" />\n'
-            f'<meta property="og:image" content="{live_url.rstrip("/")}/og.png" />\n'
+            "// Framework metadata config (safe for Next.js App Router) + required OpenGraph fields\n"
+            "export const metadata = {\n"
+            '  title: "Your App Name",\n'
+            f'  description: "Launch-ready web app at {live_url}",\n'
+            "  openGraph: {\n"
+            '    title: "Your App Name",\n'
+            f'    url: "{live_url}",\n'
+            f'    images: ["{live_url.rstrip("/")}/og.png"],\n'
+            "  },\n"
+            "};\n"
+            "// Plain HTML equivalents: title, meta[name=description], meta[property=og:title], meta[property=og:image]\n"
         )
     if key == "readme":
         return (
@@ -131,6 +137,18 @@ def render_patch_snippet(report: AuditReport, finding: Finding, fmt: str = "auto
     )
 
 
+def _code_fence_lang(patch_key: str) -> str:
+    return {
+        "nginx_headers": "nginx",
+        "nextjs_headers": "js",
+        "security_md": "markdown",
+        "gitignore": "text",
+        "ci_yaml": "yaml",
+        "seo_meta": "ts",
+        "readme": "markdown",
+    }.get(patch_key, "text")
+
+
 def render_launch_bundle(report: AuditReport, focus_finding_id: str | None = None, fmt: str = "auto") -> str:
     """Render a full Markdown launch readiness report + remediation bundle."""
     counts = report.counts()
@@ -138,12 +156,14 @@ def render_launch_bundle(report: AuditReport, focus_finding_id: str | None = Non
     url_label = report.target.normalized_url() or "Not provided"
     lines = [
         f"# ShipGate Launch Readiness Report (`{report.verdict}` — {report.score}/100)",
+        "",
         f"- **Audit ID**: `{report.audit_id}` ({report.elapsed_ms} ms, 3-Agent ACP Squad)",
         f"- **GitHub Repo**: `{repo_label}`",
         f"- **Live URL**: `{url_label}`",
         f"- **Summary**: {counts['CRITICAL']} Critical · {counts['WARN']} Warnings · {counts['PASS']} Passed",
         "",
         "## Prioritized Findings",
+        "",
     ]
     for f in report.findings:
         lines.append(f"- **[{f.severity}] {f.title}** (`{f.category}`) — {f.summary} _(Evidence: {f.evidence})_")
@@ -159,8 +179,12 @@ def render_launch_bundle(report: AuditReport, focus_finding_id: str | None = Non
         lines.append("## Copy-Paste Remediation Snippets")
         for f in actionable[:3]:
             use_fmt = fmt if (focus_finding_id and f.id == focus_finding_id) else "auto"
+            key = f.patch_key if use_fmt == "auto" else use_fmt
+            lang = _code_fence_lang(key)
+            lines.append("")
             lines.append(f"### {f.title}")
-            lines.append("```")
+            lines.append("")
+            lines.append(f"```{lang}")
             lines.append(render_patch_snippet(report, f, fmt=use_fmt).rstrip())
             lines.append("```")
     return "\n".join(lines)

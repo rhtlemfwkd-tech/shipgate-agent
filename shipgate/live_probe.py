@@ -237,7 +237,7 @@ async def probe_live_endpoint(
             og_image = soup.find("meta", attrs={"property": "og:image"})
             missing_seo = []
             if not title_tag:
-                missing_seo.append("<title>")
+                missing_seo.append("title")
             if not (meta_desc and meta_desc.get("content")):
                 missing_seo.append("meta[description]")
             if not (og_title and og_title.get("content")):
@@ -254,7 +254,7 @@ async def probe_live_endpoint(
                         severity="WARN",
                         title="Incomplete Social Share / OpenGraph Metadata",
                         summary=f"Missing {', '.join(missing_seo)} — shared links on X/Discord/Slack will lack rich previews.",
-                        evidence=f"Parsed HTML <head> of {final_url}; missing: {', '.join(missing_seo)}",
+                        evidence=f"Parsed HTML head of {final_url}; missing: {', '.join(missing_seo)}",
                         recommendation="Add title, description, og:title, and og:image tags before posting your launch link.",
                         patch_key="seo_meta",
                     )

@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ShipGate — Autonomous 3-Agent Launch Readiness Squad</title>
+  <meta name="description" content="Hire a 3-agent Fetch.ai ACP squad inside ASI:One that audits live GitHub repos, OSV.dev CVEs, TLS, HTTP security headers, and OpenGraph tags—returning copy-paste patches." />
+  <meta property="og:title" content="ShipGate — 3-Agent Launch Readiness Squad" />
+  <meta property="og:description" content="Instant GitHub + OSV.dev + Live TLS/Header readiness audit powered by Fetch.ai ACP & ASI:One Interactive Cards." />
+  <meta property="og:url" content="https://rhtlemfwkd-tech.github.io/shipgate-agent/" />
+  <meta property="og:image" content="https://rhtlemfwkd-tech.github.io/shipgate-agent/og-preview.svg" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #111827;
+      --panel-2: #161f32;
+      --border: #263248;
+      --text: #e5ecf6;
+      --muted: #93a4bd;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #13223b 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 28px 18px 56px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(56, 189, 248, 0.08);
+      color: var(--accent);
+    }
+    .badge.green { background: rgba(52, 211, 153, 0.1); color: var(--green); }
+    h1 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); margin: 0 0 10px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); max-width: 72ch; margin: 0 0 22px; }
+    .cta-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border);
+      font-weight: 600; font-size: 14px; cursor: pointer; text-decoration: none;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .btn.primary { background: linear-gradient(135deg, #0284c7, #2563eb); border-color: transparent; color: #fff; }
+    .btn.secondary { background: var(--panel-2); color: var(--text); }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); margin-bottom: 22px; }
+    .card {
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .card h2, .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+    .mono { font-family: var(--mono); font-size: 12.5px; }
+    .form-grid { display: grid; gap: 12px; grid-template-columns: 1.2fr 1.2fr 0.8fr; margin-top: 12px; }
+    @media (max-width: 720px) { .form-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: #0c1220; color: var(--text);
+      font-size: 13.5px; font-family: var(--sans);
+    }
+    input:focus, select:focus { outline: 2px solid rgba(56, 189, 248, 0.35); border-color: var(--accent); }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+    .chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .prompt-box {
+      margin-top: 14px; padding: 12px; border-radius: 10px;
+      background: #070b13; border: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .results { margin-top: 16px; display: none; }
+    .score-banner {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      padding: 12px 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    .finding {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: rgba(12, 18, 32, 0.75); margin-bottom: 8px; font-size: 13.5px;
+    }
+    .pill {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+      flex-shrink: 0; margin-top: 2px; font-family: var(--mono);
+    }
+    .pill.CRITICAL { background: rgba(248, 113, 113, 0.16); color: var(--red); }
+    .pill.WARN { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .pill.PASS { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .notice {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 12.5px;
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); color: #bae6fd;
+    }
+    .links-list { list-style: none; padding: 0; margin: 10px 0 0; font-size: 13px; }
+    .links-list li { margin-bottom: 6px; word-break: break-all; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge-row">
+      <span class="badge">Fetch.ai · Get Your Agent Hired</span>
+      <span class="badge green">3-Agent ACP Squad Live on Agentverse</span>
+      <span class="badge">ASI:One Interactive Cards · v2</span>
+    </div>
+
+    <h1>ShipGate — 3-Agent Launch Readiness Squad</h1>
+    <p class="lead">
+      Pre-flight audit for indie builders: checks your <strong>GitHub repository</strong> (secret files, README, LICENSE, SECURITY.md, CI, OSV.dev CVEs)
+      and your <strong>live HTTPS endpoint</strong> (TLS expiry, 5 security headers, OpenGraph tags, <code>/mcp</code> discovery) inside <strong>ASI:One</strong>—returning interactive fix cards and copy-paste patches.
+    </p>
+
+    <div class="cta-bar">
+      <a class="btn primary" href="https://asi1.ai/ai/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3" target="_blank" rel="noopener noreferrer">
+        Hire @shipgate in ASI:One ↗
+      </a>
+      <a class="btn secondary" href="https://asi1.ai/shared-chat/f20078c1-453f-4fa8-8e6e-c61d7afec40a" target="_blank" rel="noopener noreferrer">
+        View Verified Live Audit Chat ↗
+      </a>
+      <a class="btn secondary" href="https://github.com/rhtlemfwkd-tech/shipgate-agent" target="_blank" rel="noopener noreferrer">
+        GitHub Source (MIT) ↗
+      </a>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2>Instant Browser Preview + ASI:One Prompt Launcher</h2>
+      <p>Run a live client-side GitHub + OSV.dev pre-check right here, or copy the prompt to run the full 3-agent ACP squad (including TLS &amp; HTTP security header probing) in ASI:One.</p>
+
+      <div class="form-grid">
+        <div>
+          <label for="repoInput">GitHub Repo (owner/repo or URL)</label>
+          <input id="repoInput" value="rhtlemfwkd-tech/shipgate-agent" placeholder="owner/repo" />
+        </div>
+        <div>
+          <label for="urlInput">Live App URL (for ASI:One Probe)</label>
+          <input id="urlInput" value="https://rhtlemfwkd-tech.github.io/shipgate-agent/" placeholder="https://example.com" />
+        </div>
+        <div>
+          <label for="profileInput">Launch Profile</label>
+          <select id="profileInput">
+            <option value="hackathon">hackathon</option>
+            <option value="saas">saas</option>
+            <option value="oss">oss</option>
+            <option value="mcp">mcp</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="presets">
+        <span style="font-size: 12px; color: var(--muted);">Presets:</span>
+        <button class="chip" type="button" data-repo="rhtlemfwkd-tech/shipgate-agent" data-url="https://rhtlemfwkd-tech.github.io/shipgate-agent/" data-profile="hackathon">ShipGate Self-Check</button>
+        <button class="chip" type="button" data-repo="fastapi/fastapi" data-url="https://fastapi.tiangolo.com" data-profile="oss">fastapi/fastapi</button>
+        <button class="chip" type="button" data-repo="smartloop-labs/tapetum" data-url="https://tapetum.dev" data-profile="saas">tapetum</button>
+        <button class="btn primary" type="button" id="runPreviewBtn" style="margin-left: auto; padding: 8px 14px;">Run Live Repo + OSV Preview</button>
+      </div>
+
+      <div class="prompt-box">
+        <div>
+          <div style="font-size: 11px; color: var(--muted); margin-bottom: 2px;">ASI:One Prompt (send to @shipgate in new tab — asi1.ai blocks iframes via X-Frame-Options: DENY)</div>
+          <code id="promptText" class="mono"></code>
+        </div>
+        <button class="btn secondary" type="button" id="copyPromptBtn" style="padding: 8px 12px;">Copy Prompt</button>
+      </div>
+
+      <div id="results" class="results">
+        <div class="score-banner">
+          <strong id="scoreText">Running live GitHub + OSV.dev check...</strong>
+          <span id="elapsedText" class="mono" style="color: var(--muted);"></span>
+        </div>
+        <div id="findingsList"></div>
+        <div class="notice">
+          <strong>Want TLS expiry, HTTP security headers (HSTS/CSP/XFO), OpenGraph &amp; /mcp probes?</strong>
+          Browsers restrict cross-origin TLS &amp; response header inspection via CORS. Paste the prompt above into
+          <a href="https://asi1.ai/ai/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3" target="_blank" rel="noopener noreferrer">@shipgate on ASI:One</a>
+          to dispatch <code>shipgate_repo_inspector</code> + <code>shipgate_live_probe</code> in parallel over Fetch.ai ACP.
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>1. shipgate_coordinator</h3>
+        <p>Orchestrates parallel ACP tasks, computes readiness score (0–100), drives 4-step ASI:One Interactive Cards (<code>form</code> → <code>carousel</code> → <code>detail</code> → <code>review</code>), and quotes optional 24/7 watch via <code>AgentPaymentProtocol</code>.</p>
+        <p class="mono" style="margin-top: 8px; color: var(--accent);">agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3</p>
+      </div>
+      <div class="card">
+        <h3>2. shipgate_repo_inspector</h3>
+        <p>Audits GitHub REST API for exposed secrets (<code>.env</code>, <code>.pem</code>, keys), README quickstart, SPDX license, <code>SECURITY.md</code>, CI workflows, and batch CVE checks via <code>api.osv.dev</code>.</p>
+        <p class="mono" style="margin-top: 8px; color: var(--accent);">agent1qtz4xfdxklkuufdqmcauch0p0xlzwn9jezavulh8xpv95p7cy0mc5y79nyn</p>
+      </div>
+      <div class="card">
+        <h3>3. shipgate_live_probe</h3>
+        <p>Probes live HTTPS status &amp; TTFB, TLS certificate expiry days, 5 core HTTP security headers, OpenGraph sharing tags, and <code>/mcp</code> / <code>/.well-known</code> agent discovery.</p>
+        <p class="mono" style="margin-top: 8px; color: var(--accent);">agent1qgwndvjlwjlfja06eh7slp2x54utp5x8cakplx4hj4fa0skl7jv0u35d4as</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Verified Agentverse &amp; Hackathon Links</h3>
+      <ul class="links-list">
+        <li>Coordinator Profile: <a href="https://agentverse.ai/agents/details/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3/profile" target="_blank" rel="noopener noreferrer">agentverse.ai/.../agent1qdg2hutqape.../profile</a></li>
+        <li>Repo Inspector Profile: <a href="https://agentverse.ai/agents/details/agent1qtz4xfdxklkuufdqmcauch0p0xlzwn9jezavulh8xpv95p7cy0mc5y79nyn/profile" target="_blank" rel="noopener noreferrer">agentverse.ai/.../agent1qtz4xfdxkl.../profile</a></li>
+        <li>Live Probe Profile: <a href="https://agentverse.ai/agents/details/agent1qgwndvjlwjlfja06eh7slp2x54utp5x8cakplx4hj4fa0skl7jv0u35d4as/profile" target="_blank" rel="noopener noreferrer">agentverse.ai/.../agent1qgwndvjlwj.../profile</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const repoInput = document.getElementById("repoInput");
+    const urlInput = document.getElementById("urlInput");
+    const profileInput = document.getElementById("profileInput");
+    const promptText = document.getElementById("promptText");
+    const copyPromptBtn = document.getElementById("copyPromptBtn");
+    const runPreviewBtn = document.getElementById("runPreviewBtn");
+    const resultsEl = document.getElementById("results");
+    const scoreText = document.getElementById("scoreText");
+    const elapsedText = document.getElementById("elapsedText");
+    const findingsList = document.getElementById("findingsList");
+
+    function normalizeRepo(raw) {
+      let s = (raw || "").trim().replace(/\/+$/, "");
+      s = s.replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "");
+      const parts = s.split("/").filter(Boolean);
+      return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : "";
+    }
+
+    function updatePrompt() {
+      const repo = normalizeRepo(repoInput.value) || "rhtlemfwkd-tech/shipgate-agent";
+      const url = (urlInput.value || "").trim() || "https://example.com";
+      const prof = profileInput.value || "hackathon";
+      promptText.textContent = `Audit ${repo} and ${url} for ${prof}`;
+    }
+
+    [repoInput, urlInput, profileInput].forEach((el) => el.addEventListener("input", updatePrompt));
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        repoInput.value = chip.dataset.repo;
+        urlInput.value = chip.dataset.url;
+        profileInput.value = chip.dataset.profile;
+        updatePrompt();
+      });
+    });
+
+    copyPromptBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(promptText.textContent);
+        copyPromptBtn.textContent = "Copied!";
+        setTimeout(() => { copyPromptBtn.textContent = "Copy Prompt"; }, 1600);
+      } catch {
+        copyPromptBtn.textContent = "Select & Copy";
+      }
+    });
+
+    function addFinding(list, severity, title, detail) {
+      list.push({ severity, title, detail });
+    }
+
+    function parseRequirements(txt) {
+      const pkgs = [];
+      for (const line of txt.split(/\r?\n/)) {
+        const clean = line.split("#")[0].trim();
+        if (!clean || clean.startsWith("-")) continue;
+        const m = clean.match(/^([A-Za-z0-9._-]+)(?:==([^\s;]+))?/);
+        if (m && m[2]) pkgs.push({ ecosystem: "PyPI", name: m[1], version: m[2] });
+      }
+      return pkgs;
+    }
+
+    runPreviewBtn.addEventListener("click", async () => {
+      const repo = normalizeRepo(repoInput.value);
+      if (!repo) {
+        alert("Enter a valid GitHub owner/repo (e.g. rhtlemfwkd-tech/shipgate-agent).");
+        return;
+      }
+      resultsEl.style.display = "block";
+      scoreText.textContent = `Inspecting ${repo} via GitHub API + OSV.dev...`;
+      elapsedText.textContent = "";
+      findingsList.innerHTML = "";
+      const t0 = performance.now();
+      const findings = [];
+
+      try {
+        const repoRes = await fetch(`https://api.github.com/repos/${repo}`);
+        if (!repoRes.ok) throw new Error(`GitHub API returned HTTP ${repoRes.status}`);
+        const meta = await repoRes.json();
+        const branch = meta.default_branch || "main";
+
+        const treeRes = await fetch(`https://api.github.com/repos/${repo}/contents?ref=${encodeURIComponent(branch)}`);
+        if (!treeRes.ok) throw new Error(`GitHub contents API returned HTTP ${treeRes.status}`);
+        const entries = await treeRes.json();
+        const names = new Set(entries.map((e) => e.name));
+        const lower = new Set(entries.map((e) => e.name.toLowerCase()));
+
+        const risky = [".env", ".env.local", ".env.production", "credentials.json", "id_rsa"].filter((k) => lower.has(k));
+        if (risky.length) {
+          addFinding(findings, "CRITICAL", "Sensitive Secret File(s) in Repo Root", `Found: ${risky.join(", ")}`);
+        } else {
+          addFinding(findings, "PASS", "No Sensitive Secret Files in Repo Root", `Checked ${entries.length} root entries on '${branch}'.`);
+        }
+
+        const readmeEntry = entries.find((e) => /^readme(\.md|\.txt)?$/i.test(e.name));
+        if (!readmeEntry) {
+          addFinding(findings, "CRITICAL", "Missing README Documentation", "No README found in repository root.");
+        } else {
+          addFinding(findings, "PASS", "README Present", `${readmeEntry.name} (${readmeEntry.size || 0} bytes) found in root.`);
+        }
+
+        if (meta.license && meta.license.spdx_id) {
+          addFinding(findings, "PASS", `License Declared (${meta.license.spdx_id})`, `SPDX license: ${meta.license.spdx_id}`);
+        } else {
+          addFinding(findings, "WARN", "No Open-Source License Detected", "Add an MIT or Apache-2.0 LICENSE file.");
+        }
+
+        addFinding(
+          findings,
+          names.has(".github") ? "PASS" : "WARN",
+          names.has(".github") ? "Automated Workflows Directory Present" : "No .github Directory Detected",
+          names.has(".github") ? "Detected .github configuration/workflows." : "Add .github/workflows/ci.yml for automated checks."
+        );
+
+        addFinding(
+          findings,
+          lower.has("security.md") ? "PASS" : "WARN",
+          lower.has("security.md") ? "SECURITY.md Disclosure Policy Present" : "Missing SECURITY.md Disclosure Policy",
+          lower.has("security.md") ? "Found SECURITY.md in root." : "Add SECURITY.md with vulnerability reporting guidance."
+        );
+
+        const reqEntry = entries.find((e) => e.name === "requirements.txt" && e.download_url);
+        if (reqEntry) {
+          const reqTxt = await (await fetch(reqEntry.download_url)).text();
+          const pinned = parseRequirements(reqTxt);
+          if (pinned.length) {
+            const osvRes = await fetch("https://api.osv.dev/v1/querybatch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                queries: pinned.slice(0, 20).map((p) => ({
+                  package: { ecosystem: p.ecosystem, name: p.name },
+                  version: p.version,
+                })),
+              }),
+            });
+            if (osvRes.ok) {
+              const osv = await osvRes.json();
+              const hits = [];
+              (osv.results || []).forEach((r, idx) => {
+                if (r.vulns && r.vulns.length) {
+                  hits.push(`${pinned[idx].name}==${pinned[idx].version} (${r.vulns[0].id})`);
+                }
+              });
+              if (hits.length) {
+                addFinding(findings, "CRITICAL", "Known Dependency CVEs Found (OSV.dev)", hits.join(", "));
+              } else {
+                addFinding(findings, "PASS", `No Known CVEs (${pinned.length} pinned PyPI packages)`, "Queried live against api.osv.dev.");
+              }
+            }
+          }
+        }
+
+        let score = 100;
+        for (const f of findings) {
+          if (f.severity === "CRITICAL") score -= 25;
+          else if (f.severity === "WARN") score -= 8;
+        }
+        score = Math.max(0, Math.min(100, score));
+        const verdict = score < 60 || findings.some((f) => f.severity === "CRITICAL")
+          ? "BLOCKED"
+          : (score < 88 ? "FIX_RECOMMENDED" : "READY");
+
+        scoreText.textContent = `Repo Preview Score: ${score}/100 (${verdict})`;
+        elapsedText.textContent = `${Math.round(performance.now() - t0)} ms`;
+      } catch (err) {
+        scoreText.textContent = "Preview Failed";
+        addFinding(findings, "WARN", "Could Not Complete Client-Side Repo Check", String(err.message || err));
+      }
+
+      findings.sort((a, b) => ({ CRITICAL: 0, WARN: 1, PASS: 2 }[a.severity] - { CRITICAL: 0, WARN: 1, PASS: 2 }[b.severity]));
+      findingsList.replaceChildren();
+      for (const f of findings) {
+        const row = document.createElement("div");
+        row.className = "finding";
+        const pill = document.createElement("span");
+        pill.className = `pill ${f.severity}`;
+        pill.textContent = f.severity;
+        const body = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = f.title;
+        const detail = document.createElement("div");
+        detail.style.color = "var(--muted)";
+        detail.style.fontSize = "12.5px";
+        detail.textContent = f.detail;
+        body.append(title, detail);
+        row.append(pill, body);
+        findingsList.appendChild(row);
+      }
+    });
+
+    updatePrompt();
+  </script>
+</body>
+</html>

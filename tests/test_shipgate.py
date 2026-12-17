@@ -193,3 +193,21 @@ def test_report_aggregation_and_card_payloads() -> None:
     assert r_card["approve_cta"]["selection"]["action"] == "confirm_bundle"
     bundle = render_launch_bundle(report, focus_finding_id="live_missing_security_headers", fmt="nginx_headers")
     assert "Strict-Transport-Security" in bundle
+    assert "```nginx" in bundle
+
+    # Regression: seo_meta snippet and evidence must avoid raw HTML tags stripped by ASI:One
+    seo_finding = Finding(
+        id="live_missing_social_meta",
+        source="live",
+        category="Launch SEO & Sharing",
+        severity="WARN",
+        title="Incomplete Social Share / OpenGraph Metadata",
+        summary="Missing og:title",
+        evidence="Parsed HTML head of https://app.example.com; missing: og:title",
+        recommendation="Add OpenGraph metadata",
+        patch_key="seo_meta",
+    )
+    seo_report = aggregate_report("a2", AuditTarget(live_url="https://app.example.com"), None, WorkerAuditPayload("a2", "live", "ok", "https://app.example.com", 50, [seo_finding]), 50)
+    seo_bundle = render_launch_bundle(seo_report, focus_finding_id="live_missing_social_meta", fmt="auto")
+    assert "export const metadata" in seo_bundle
+    assert "<meta" not in seo_bundle and "<head>" not in seo_bundle
