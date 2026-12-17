@@ -1,0 +1,4 @@
+uagents>=0.25.5
+uagents-core>=0.4.12
+httpx>=0.28.0
+beautifulsoup4>=4.12.0

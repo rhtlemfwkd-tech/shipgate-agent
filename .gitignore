@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & Runtime State
+.env
+.env.*
+*.pem
+*.key
+*.sqlite
+*.db
+*.log
+*_private_keys.json
