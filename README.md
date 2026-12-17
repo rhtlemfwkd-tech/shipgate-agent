@@ -16,7 +16,7 @@ Instead of shipping a hackathon project, SaaS landing page, or open-source repo 
 
 ### Live Deployed Agents (Agentverse & ASI:One)
 
-- **ASI:One Handle**: [`@shipgate`](https://asi1.ai/ai/shipgate) (`https://asi1.ai/ai/shipgate`)
+- **ASI:One Live Agent**: [`ShipGate (@shipgate)`](https://asi1.ai/ai/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3) (`https://asi1.ai/ai/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3`)
 - **Coordinator (`ShipGate`)**: [`agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3`](https://agentverse.ai/agents/details/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3/profile)
 - **Repo Inspector**: [`agent1qtz4xfdxklkuufdqmcauch0p0xlzwn9jezavulh8xpv95p7cy0mc5y79nyn`](https://agentverse.ai/agents/details/agent1qtz4xfdxklkuufdqmcauch0p0xlzwn9jezavulh8xpv95p7cy0mc5y79nyn/profile)
 - **Live Probe**: [`agent1qgwndvjlwjlfja06eh7slp2x54utp5x8cakplx4hj4fa0skl7jv0u35d4as`](https://agentverse.ai/agents/details/agent1qgwndvjlwjlfja06eh7slp2x54utp5x8cakplx4hj4fa0skl7jv0u35d4as/profile)
