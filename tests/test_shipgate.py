@@ -82,6 +82,65 @@ def test_repo_inspector_flags_secrets_and_osv_cves() -> None:
     assert ids["repo_missing_security_policy"] == "WARN"
 
 
+def test_license_noassertion_is_warn_not_pass() -> None:
+    """Tester feedback (v2): SPDX NOASSERTION must be WARN, not green PASS."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/repos/acme/tapetum-like"):
+            return httpx.Response(
+                200,
+                json={
+                    "default_branch": "main",
+                    "license": {"spdx_id": "NOASSERTION"},
+                    "stargazers_count": 3,
+                },
+            )
+        if "/contents?ref=main" in url:
+            return httpx.Response(
+                200,
+                json=[
+                    {"name": "README.md", "type": "file"},
+                    {"name": "LICENSE", "type": "file"},
+                ],
+            )
+        if url.endswith("/README.md"):
+            return httpx.Response(200, text="Install with pip install . and run pytest. " * 20)
+        return httpx.Response(404)
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await inspect_github_repo("audit-noassertion", AuditTarget(repo="acme/tapetum-like"), client=client)
+
+    payload = asyncio.run(_run())
+    ids = {f.id: f.severity for f in payload.findings}
+    assert "repo_license_ok" not in ids
+    assert ids["repo_license_unrecognized"] == "WARN"
+
+
+def test_osv_no_pinned_deps_and_query_failure_are_warn() -> None:
+    """Tester feedback (v2): repos without requirements.txt must still get an OSV row."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/repos/acme/unpinned"):
+            return httpx.Response(200, json={"default_branch": "main", "license": {"spdx_id": "MIT"}})
+        if "/contents?ref=main" in url:
+            return httpx.Response(200, json=[{"name": "pyproject.toml", "type": "file"}])
+        if url.endswith("/pyproject.toml"):
+            return httpx.Response(200, text='[project]\ndependencies = ["httpx>=0.28.0"]\n')
+        return httpx.Response(404)
+
+    async def _run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await inspect_github_repo("audit-unpinned", AuditTarget(repo="acme/unpinned"), client=client)
+
+    payload = asyncio.run(_run())
+    ids = {f.id: f.severity for f in payload.findings}
+    assert "repo_osv_clean" not in ids
+    assert ids["repo_osv_no_pinned_deps"] == "WARN"
+
+
 def test_live_probe_and_mcp_discovery() -> None:
     html = """
     <html><head>

@@ -283,20 +283,39 @@ async def inspect_github_repo(
                 )
 
         # 3. License & SECURITY.md
-        if not meta["license"] and "license" not in root_lower and "license.md" not in root_lower:
-            findings.append(
-                Finding(
-                    id="repo_missing_license",
-                    source="repo",
-                    category="Legal & Trust",
-                    severity="WARN",
-                    title="Missing Open-Source LICENSE",
-                    summary="No SPDX license detected; outside builders and enterprise evaluators hesitate to adopt unlicensed code.",
-                    evidence="GitHub license=None and no LICENSE file in repo root.",
-                    recommendation="Add an MIT or Apache-2.0 LICENSE file to clarify reuse rights.",
-                    patch_key="license",
+        license_spdx = meta["license"]
+        has_license_file = any(k in root_lower for k in ("license", "license.md", "license.txt"))
+        if not license_spdx or license_spdx == "NOASSERTION":
+            if has_license_file:
+                # GitHub could not recognize the LICENSE file's SPDX id: an
+                # unrecognized license is a WARN, never a green PASS (v3 fix).
+                findings.append(
+                    Finding(
+                        id="repo_license_unrecognized",
+                        source="repo",
+                        category="Legal & Trust",
+                        severity="WARN",
+                        title="License File Present but SPDX Unrecognized (NOASSERTION)",
+                        summary="A LICENSE file exists, but GitHub could not map it to a recognized SPDX license, so reuse rights are unclear.",
+                        evidence=f"GitHub SPDX license={license_spdx!r} despite LICENSE file in repo root.",
+                        recommendation="Replace the LICENSE file with a standard MIT or Apache-2.0 text so its SPDX id is recognized.",
+                        patch_key="license",
+                    )
                 )
-            )
+            else:
+                findings.append(
+                    Finding(
+                        id="repo_missing_license",
+                        source="repo",
+                        category="Legal & Trust",
+                        severity="WARN",
+                        title="Missing Open-Source LICENSE",
+                        summary="No SPDX license detected; outside builders and enterprise evaluators hesitate to adopt unlicensed code.",
+                        evidence="GitHub license=None and no LICENSE file in repo root.",
+                        recommendation="Add an MIT or Apache-2.0 LICENSE file to clarify reuse rights.",
+                        patch_key="license",
+                    )
+                )
         else:
             findings.append(
                 Finding(
@@ -330,12 +349,14 @@ async def inspect_github_repo(
         # 4. Dependency & CVE check via OSV.dev
         osv_queries: list[dict[str, Any]] = []
         osv_labels: list[str] = []
+        manifests_seen: list[str] = []
         for manifest_name, ecosystem in PACKAGE_ECOSYSTEMS:
             if manifest_name not in root_names:
                 continue
             raw_manifest = await _fetch_raw_file(client, repo, branch, manifest_name)
             if not raw_manifest:
                 continue
+            manifests_seen.append(manifest_name)
             if manifest_name == "requirements.txt":
                 parsed = parse_requirements_txt(raw_manifest)
             elif manifest_name == "pyproject.toml":
@@ -350,41 +371,73 @@ async def inspect_github_repo(
         meta["pinned_deps_checked"] = len(osv_queries)
         if osv_queries:
             osv_results = await _query_osv_batch(client, osv_queries[:30])
-            vuln_hits: list[str] = []
-            for label, res in zip(osv_labels, osv_results):
-                vulns = res.get("vulns") or []
-                if vulns:
-                    ids = [v.get("id", "CVE") for v in vulns[:2]]
-                    vuln_hits.append(f"{label} ({', '.join(ids)})")
-            meta["osv_vuln_count"] = len(vuln_hits)
-            if vuln_hits:
+            if not osv_results:
+                # A failed/empty OSV response is inconclusive, never a clean PASS (v3 fix).
                 findings.append(
                     Finding(
-                        id="repo_osv_vulnerabilities",
+                        id="repo_osv_query_failed",
                         source="repo",
                         category="Supply Chain (OSV.dev)",
-                        severity="CRITICAL",
-                        title=f"Known CVEs in {len(vuln_hits)} Pinned Dependencies",
-                        summary=f"OSV.dev flagged vulnerable pinned dependencies: {'; '.join(vuln_hits[:4])}.",
-                        evidence=f"Queried {len(osv_queries)} pinned dependencies via {OSV_BATCH_API}: {', '.join(vuln_hits[:6])}",
-                        recommendation="Upgrade affected dependencies to patched versions and re-run tests before release.",
+                        severity="WARN",
+                        title="OSV.dev Query Failed or Returned No Results",
+                        summary=f"OSV.dev returned no results for {len(osv_queries)} pinned dependencies, so CVE status is unverified.",
+                        evidence=f"POST {OSV_BATCH_API} returned empty/invalid response.",
+                        recommendation="Re-run the audit when OSV.dev is reachable; do not treat an empty response as a clean scan.",
                         patch_key="checklist",
                     )
                 )
             else:
-                findings.append(
-                    Finding(
-                        id="repo_osv_clean",
-                        source="repo",
-                        category="Supply Chain (OSV.dev)",
-                        severity="PASS",
-                        title=f"0 Known CVEs Across {len(osv_queries)} Pinned Dependencies",
-                        summary="Live OSV.dev batch query returned zero known vulnerabilities for inspected manifests.",
-                        evidence=f"Queried {len(osv_queries)} packages against {OSV_BATCH_API}.",
-                        recommendation="Keep Dependabot or CI dependency audits enabled.",
-                        patch_key="checklist",
+                vuln_hits: list[str] = []
+                for label, res in zip(osv_labels, osv_results):
+                    vulns = res.get("vulns") or []
+                    if vulns:
+                        ids = [v.get("id", "CVE") for v in vulns[:2]]
+                        vuln_hits.append(f"{label} ({', '.join(ids)})")
+                meta["osv_vuln_count"] = len(vuln_hits)
+                if vuln_hits:
+                    findings.append(
+                        Finding(
+                            id="repo_osv_vulnerabilities",
+                            source="repo",
+                            category="Supply Chain (OSV.dev)",
+                            severity="CRITICAL",
+                            title=f"Known CVEs in {len(vuln_hits)} Pinned Dependencies",
+                            summary=f"OSV.dev flagged vulnerable pinned dependencies: {'; '.join(vuln_hits[:4])}.",
+                            evidence=f"Queried {len(osv_queries)} pinned dependencies via {OSV_BATCH_API}: {', '.join(vuln_hits[:6])}",
+                            recommendation="Upgrade affected dependencies to patched versions and re-run tests before release.",
+                            patch_key="checklist",
+                        )
                     )
+                else:
+                    findings.append(
+                        Finding(
+                            id="repo_osv_clean",
+                            source="repo",
+                            category="Supply Chain (OSV.dev)",
+                            severity="PASS",
+                            title=f"0 Known CVEs Across {len(osv_queries)} Pinned Dependencies",
+                            summary="Live OSV.dev batch query returned zero known vulnerabilities for inspected manifests.",
+                            evidence=f"Queried {len(osv_queries)} packages against {OSV_BATCH_API}.",
+                            recommendation="Keep Dependabot or CI dependency audits enabled.",
+                            patch_key="checklist",
+                        )
+                    )
+        elif manifests_seen:
+            # Manifests exist but nothing is exactly pinned: OSV cannot be
+            # checked, so emit an explicit WARN row instead of silence (v3 fix).
+            findings.append(
+                Finding(
+                    id="repo_osv_no_pinned_deps",
+                    source="repo",
+                    category="Supply Chain (OSV.dev)",
+                    severity="WARN",
+                    title="No Exact-Pinned Dependencies to OSV-Check",
+                    summary=f"Manifest(s) {", ".join(manifests_seen)} found, but no dependencies use exact (==) pins, so OSV.dev CVE status is unverified.",
+                    evidence=f"Parsed {", ".join(manifests_seen)}: 0 pinned dependencies.",
+                    recommendation="Pin release dependencies with exact versions (==) so OSV.dev can check them, or run the audit with a lockfile.",
+                    patch_key="checklist",
                 )
+            )
 
         # 5. CI Workflow presence
         has_github_dir = ".github" in root_names

@@ -122,7 +122,7 @@
     <div class="badge-row">
       <span class="badge">Fetch.ai · Get Your Agent Hired</span>
       <span class="badge green">3-Agent ACP Squad Live on Agentverse</span>
-      <span class="badge">ASI:One Interactive Cards · v2</span>
+      <span class="badge">ASI:One Interactive Cards · v3</span>
     </div>
 
     <h1>ShipGate — 3-Agent Launch Readiness Squad</h1>
@@ -181,6 +181,7 @@
           <code id="promptText" class="mono"></code>
         </div>
         <button class="btn secondary" type="button" id="copyPromptBtn" style="padding: 8px 12px;">Copy Prompt</button>
+        <button class="btn primary" type="button" id="copyOpenBtn" style="padding: 8px 12px;">Copy &amp; open @shipgate</button>
       </div>
 
       <div id="results" class="results">
@@ -232,6 +233,7 @@
     const profileInput = document.getElementById("profileInput");
     const promptText = document.getElementById("promptText");
     const copyPromptBtn = document.getElementById("copyPromptBtn");
+    const copyOpenBtn = document.getElementById("copyOpenBtn");
     const runPreviewBtn = document.getElementById("runPreviewBtn");
     const resultsEl = document.getElementById("results");
     const scoreText = document.getElementById("scoreText");
@@ -272,6 +274,16 @@
       }
     });
 
+    copyOpenBtn.addEventListener("click", async () => {
+      // Tester feedback (v2): one click copies the prompt AND opens @shipgate.
+      try {
+        await navigator.clipboard.writeText(promptText.textContent);
+      } catch {
+        /* clipboard may be blocked; still open ASI:One so the prompt can be pasted */
+      }
+      window.open("https://asi1.ai/ai/agent1qdg2hutqape38pu72d0c58rmxtvgc9j57ak6xlwd7lndcuzk2pjvxhrjxj3", "_blank", "noopener");
+    });
+
     function addFinding(list, severity, title, detail) {
       list.push({ severity, title, detail });
     }
@@ -284,6 +296,32 @@
         const m = clean.match(/^([A-Za-z0-9._-]+)(?:==([^\s;]+))?/);
         if (m && m[2]) pkgs.push({ ecosystem: "PyPI", name: m[1], version: m[2] });
       }
+      return pkgs;
+    }
+
+    function parsePyproject(txt) {
+      // Only the top-level [project] dependencies = [...] block; exact == pins only.
+      const pkgs = [];
+      const m = txt.match(/dependencies\s*=\s*\[([\s\S]*?)\]/);
+      if (!m) return pkgs;
+      for (const q of m[1].matchAll(/["']([^"']+)["']/g)) {
+        const spec = q[1].match(/^([A-Za-z0-9._-]+)(?:\[[^\]]+\])?\s*==\s*([^\s,;]+)/);
+        if (spec) pkgs.push({ ecosystem: "PyPI", name: spec[1], version: spec[2] });
+      }
+      return pkgs;
+    }
+
+    function parsePackageJson(txt) {
+      const pkgs = [];
+      try {
+        const data = JSON.parse(txt);
+        for (const section of ["dependencies", "devDependencies"]) {
+          for (const [name, ver] of Object.entries(data[section] || {})) {
+            const raw = String(ver).trim();
+            if (/^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.]+)?$/.test(raw)) pkgs.push({ ecosystem: "npm", name, version: raw });
+          }
+        }
+      } catch { /* malformed package.json: no pinned deps to check */ }
       return pkgs;
     }
 
@@ -326,8 +364,12 @@
           addFinding(findings, "PASS", "README Present", `${readmeEntry.name} (${readmeEntry.size || 0} bytes) found in root.`);
         }
 
-        if (meta.license && meta.license.spdx_id) {
-          addFinding(findings, "PASS", `License Declared (${meta.license.spdx_id})`, `SPDX license: ${meta.license.spdx_id}`);
+        const spdx = meta.license && meta.license.spdx_id;
+        if (spdx && spdx !== "NOASSERTION") {
+          addFinding(findings, "PASS", `License Declared (${spdx})`, `SPDX license: ${spdx}`);
+        } else if (spdx === "NOASSERTION") {
+          // v3 fix: NOASSERTION is truthy but unrecognized — WARN, never PASS.
+          addFinding(findings, "WARN", "License File Present but SPDX Unrecognized (NOASSERTION)", "GitHub could not map the LICENSE file to a recognized SPDX id. Replace it with a standard MIT or Apache-2.0 text.");
         } else {
           addFinding(findings, "WARN", "No Open-Source License Detected", "Add an MIT or Apache-2.0 LICENSE file.");
         }
@@ -346,36 +388,57 @@
           lower.has("security.md") ? "Found SECURITY.md in root." : "Add SECURITY.md with vulnerability reporting guidance."
         );
 
-        const reqEntry = entries.find((e) => e.name === "requirements.txt" && e.download_url);
-        if (reqEntry) {
-          const reqTxt = await (await fetch(reqEntry.download_url)).text();
-          const pinned = parseRequirements(reqTxt);
-          if (pinned.length) {
-            const osvRes = await fetch("https://api.osv.dev/v1/querybatch", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                queries: pinned.slice(0, 20).map((p) => ({
-                  package: { ecosystem: p.ecosystem, name: p.name },
-                  version: p.version,
-                })),
-              }),
-            });
-            if (osvRes.ok) {
-              const osv = await osvRes.json();
-              const hits = [];
-              (osv.results || []).forEach((r, idx) => {
-                if (r.vulns && r.vulns.length) {
-                  hits.push(`${pinned[idx].name}==${pinned[idx].version} (${r.vulns[0].id})`);
-                }
-              });
-              if (hits.length) {
-                addFinding(findings, "CRITICAL", "Known Dependency CVEs Found (OSV.dev)", hits.join(", "));
-              } else {
-                addFinding(findings, "PASS", `No Known CVEs (${pinned.length} pinned PyPI packages)`, "Queried live against api.osv.dev.");
+        // OSV check across ALL manifests (v3 fix: previously requirements.txt only,
+        // so pyproject.toml-only repos like fastapi/fastapi got no OSV row at all).
+        const manifestDefs = [
+          { name: "requirements.txt", parse: parseRequirements },
+          { name: "pyproject.toml", parse: parsePyproject },
+          { name: "package.json", parse: parsePackageJson },
+        ];
+        const pinned = [];
+        const manifestsSeen = [];
+        for (const def of manifestDefs) {
+          const entry = entries.find((e) => e.name === def.name && e.download_url);
+          if (!entry) continue;
+          try {
+            const text = await (await fetch(entry.download_url)).text();
+            manifestsSeen.push(def.name);
+            pinned.push(...def.parse(text));
+          } catch { /* unreadable manifest: skip, but count as seen above only on success */ }
+        }
+        if (pinned.length) {
+          const osvRes = await fetch("https://api.osv.dev/v1/querybatch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              queries: pinned.slice(0, 20).map((p) => ({
+                package: { ecosystem: p.ecosystem, name: p.name },
+                version: p.version,
+              })),
+            }),
+          });
+          if (!osvRes.ok) {
+            addFinding(findings, "WARN", "OSV.dev Query Failed", `HTTP ${osvRes.status} — CVE status unverified for ${pinned.length} pinned dependencies.`);
+          } else {
+            const osv = await osvRes.json();
+            const hits = [];
+            (osv.results || []).forEach((r, idx) => {
+              if (r.vulns && r.vulns.length && pinned[idx]) {
+                hits.push(`${pinned[idx].name}==${pinned[idx].version} (${r.vulns[0].id})`);
               }
+            });
+            if (hits.length) {
+              addFinding(findings, "CRITICAL", "Known Dependency CVEs Found (OSV.dev)", hits.join(", "));
+            } else if ((osv.results || []).length !== Math.min(pinned.length, 20)) {
+              addFinding(findings, "WARN", "OSV.dev Query Incomplete", `Only ${(osv.results || []).length} result(s) for ${Math.min(pinned.length, 20)} queried dependencies.`);
+            } else {
+              addFinding(findings, "PASS", `No Known CVEs (${pinned.length} pinned dependencies)`, "Queried live against api.osv.dev.");
             }
           }
+        } else if (manifestsSeen.length) {
+          addFinding(findings, "WARN", "No Exact-Pinned Dependencies to OSV-Check", `Manifest(s) found: ${manifestsSeen.join(", ")} — no exact (== / x.y.z) pins, so CVE status is unverified.`);
+        } else {
+          addFinding(findings, "WARN", "No Dependency Manifest Found", "No requirements.txt, pyproject.toml, or package.json in repo root — OSV.dev check skipped.");
         }
 
         let score = 100;
